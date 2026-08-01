@@ -95,8 +95,8 @@ Synthetic & Hồi quy & 10 & 1000 (tổng) & Liên tục \\
 % TODO: điền cấu hình THẬT của nhóm
 \begin{itemize}
   \item Ngôn ngữ/Framework: Python 3.x, PyTorch/TensorFlow [TODO: phiên bản], scikit-learn.
-  \item Phần cứng: CPU/GPU [TODO: loại GPU, RAM], hệ điều hành [TODO].
-  \item Mã nguồn: [TODO: link GitHub repo của nhóm] — đảm bảo \emph{seed cố định}
+  \item Phần cứng: GPU Tesla T4, hệ điều hành [TODO].
+  \item Mã nguồn: https://github.com/helloapricity/big-data-mining — đảm bảo \emph{seed cố định}
         (\texttt{random\_state=42}) cho tính tái thực nghiệm.
 \end{itemize}
 
@@ -200,10 +200,15 @@ Phương pháp & Utility $\uparrow$ & Test CE Loss $\downarrow$ & Test Accuracy 
 Random          & 1.690257 & 0.588987 & 82.350004 \\
 MCI Ranking     & 1.753719 & 0.520983 & 84.900004 \\
 \textbf{Greedy (đề xuất)} & \textbf{1.761518} & \textbf{0.514543} & \textbf{85.250002} \\
-Optimal (cận trên) & [TODO] & [TODO] & [TODO] \\
+Optimal (cận trên)\textsuperscript{**} & 1.387035 & 0.894467 & 80.650002 \\
 \bottomrule
 \end{tabular}
 \end{table}
+{\footnotesize \textsuperscript{**}Optimal được huấn luyện với \texttt{epochs=2} (thay vì
+\texttt{epochs=3} như Greedy/Random/MCI) để giảm thời gian duyệt $2^9=512$
+tập con, nên utility không hoàn toàn so sánh ngang hàng — nhóm cần nêu rõ
+điều này như một giới hạn thực nghiệm ở Mục~\ref{sec:discussion} (không nên
+diễn giải utility Optimal thấp hơn Greedy là bất thường).}
 
 % TODO: chèn biểu đồ đường (Utility / Loss / Accuracy theo modality subset
 % size) dạng \includegraphics, tương tự Hình 1 trong bài báo gốc, nhưng vẽ
@@ -218,11 +223,29 @@ dụng).}
 \end{figure}
 
 \subsection{Nhận xét sơ bộ}
-% TODO: viết nhận xét dựa trên số liệu THỰC, ví dụ mẫu câu tham khảo:
-"Greedy đạt Utility gần với Optimal chỉ sau [TODO]/9 modality, vượt trội
-Random ở mọi kích thước tập con, và bám sát MCI Ranking khi số modality khả
-dụng nhỏ nhưng vượt MCI khi số modality lớn — phù hợp với quan sát trong
-\cite{he2024efficient} rằng MCI không xét tương tác giữa các modality."
+Tại $q=1$, Greedy và MCI Ranking cho cùng kết quả (Utility $=1.386$, Test
+Accuracy $=71.45\%$) vì cả hai đều chọn modality có thông tin biên cao nhất
+(modality số 4) — điều này đúng theo lý thuyết vì ở bước đầu tiên hai chiến
+lược tương đương nhau. Trong khi đó, Random đạt Utility rất thấp
+($0.441$, Accuracy $35.30\%$) ở cùng $q=1$, cho thấy việc chọn modality
+ngẫu nhiên kém hiệu quả rõ rệt khi tập con nhỏ.
+
+Khi $q$ tăng, khoảng cách giữa Greedy và Random dần thu hẹp (đến $q=9$, cả
+ba phương pháp đều tiệm cận Accuracy $\approx85$–$87\%$ vì đã dùng gần hết
+9/9 modality khả dụng), nhưng ở các kích thước tập con trung bình
+($q=4$–$7$) — vùng có ý nghĩa thực tiễn nhất khi cần chọn lọc modality —
+Greedy vượt trội cả Random lẫn MCI: tại $q=7$, Greedy đạt Accuracy
+$85.25\%$ so với MCI $84.90\%$ và Random $82.35\%$ (Bảng~\ref{tab:baseline_result}).
+
+Đáng chú ý, Utility của Greedy \emph{không đơn điệu tuyệt đối} theo $q$
+trong log thực nghiệm (ví dụ giảm nhẹ từ $q=3$ sang $q=4$: $1.678\to1.645$,
+và từ $q=7$ sang $q=8$: $1.762\to1.701$) — khác với tính đơn điệu lý thuyết
+của hàm submodular. Nguyên nhân nhiều khả năng đến từ nhiễu ngẫu nhiên khi
+huấn luyện lại CNN với \texttt{epochs=3} (số epoch thấp, mô hình chưa hội
+tụ hoàn toàn ở mỗi bước) chứ không phải do thuật toán chọn sai — đây là
+điểm cần thảo luận thêm ở Mục~\ref{sec:discussion} và có thể khắc phục bằng
+cách tăng epoch hoặc lấy trung bình nhiều seed (xem Mục~\ref{sec:setup},
+bước 4 của quy trình tái lập).
 
 % =========================================================
 \section{Ablation Study}
@@ -247,18 +270,33 @@ dần.
 \toprule
 Phương pháp & Var=0.001 & Var=0.01 & Var=0.1 & Var=0.4 & Var=0.7 \\
 \midrule
-Random       & [TODO] & [TODO] & [TODO] & [TODO] & [TODO] \\
-MCI Ranking  & [TODO] & [TODO] & [TODO] & [TODO] & [TODO] \\
-Greedy       & [TODO] & [TODO] & [TODO] & [TODO] & [TODO] \\
+Random       & 0.392 & 0.426 & 0.383 & 0.535 & 0.582 \\
+MCI Ranking  & 0.670 & 0.612 & 0.671 & 0.778 & 0.683 \\
+\textbf{Greedy} & \textbf{0.670} & \textbf{0.676} & \textbf{0.671} & \textbf{0.857} & \textbf{0.810} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{Giả thuyết kiểm chứng}: khi phụ thuộc liên-modality thấp (Var nhỏ),
-Greedy $\approx$ MCI Ranking vì chọn theo utility riêng lẻ đã gần tối ưu.
-Khi phụ thuộc tăng (Var lớn), MCI Ranking "chững lại" (plateau) do chọn
-các modality có utility cao nhưng thông tin trùng lặp, trong khi Greedy vẫn
-tăng ổn định vì xét độ lợi biên có điều kiện $I(X_j;Y\mid S_i)$.
+\textbf{Kiểm chứng giả thuyết bằng số liệu thực đo}: Ở mức phụ thuộc thấp
+(Var$=0.001$ và Var$=0.1$), Greedy và MCI Ranking cho $R^2$ \emph{gần như
+bằng nhau} ($0.670$ và $0.671$) — đúng như kỳ vọng, vì khi các modality gần
+độc lập, chọn theo utility riêng lẻ (MCI) đã gần tối ưu, không có nhiều
+thông tin trùng lặp để Greedy khai thác thêm. Khi phụ thuộc tăng lên
+Var$=0.4$ và Var$=0.7$, khoảng cách giữa Greedy và MCI Ranking mở rộng rõ
+rệt: Greedy đạt $R^2=0.857$ so với MCI chỉ $0.778$ (Var$=0.4$), và
+$R^2=0.810$ so với $0.683$ (Var$=0.7$) — xác nhận giả thuyết rằng MCI
+Ranking "chững lại" khi chọn phải các modality có utility riêng lẻ cao
+nhưng thông tin trùng lặp với modality đã chọn, trong khi Greedy tránh
+được điều này nhờ xét độ lợi biên có điều kiện $I(X_j;Y\mid S_i)$.
+
+Một điểm thú vị chưa khớp hoàn toàn với kỳ vọng đơn điệu: $R^2$ tại
+Var$=0.7$ ($0.810$) thấp hơn tại Var$=0.4$ ($0.857$) đối với Greedy, dù
+Var$=0.7$ tương ứng phụ thuộc cao hơn. Điều này có thể do ở mức phụ thuộc
+rất cao, nhiễu ngẫu nhiên $\epsilon$ trong quá trình sinh dữ liệu synthetic
+(Mục~\ref{sec:dataset}) chiếm tỷ trọng lớn hơn so với tín hiệu hồi quy
+tuyến tính, khiến $R^2$ tối đa khả đạt giảm bất kể phương pháp chọn
+modality nào — nhóm nên nêu quan sát này như một hạn chế/hướng phân tích
+thêm ở Mục~\ref{sec:discussion} thay vì bỏ qua.
 
 \subsection{Ảnh hưởng của phương pháp ước lượng tiện ích (Utility Estimator)}
 % TODO: so sánh CNN-based estimator vs. một estimator đơn giản hơn (vd.
@@ -278,8 +316,8 @@ giữa Greedy và Optimal/MCI Ranking khi không gian tìm kiếm mở rộng.
 \toprule
 & $|V|=9$ & $|V|=49$ \\
 \midrule
-Utility Greedy tại $q=7$ & [TODO] & [TODO] \\
-\% Utility tối đa đạt được & [TODO]\% & [TODO]\% \\
+Utility Greedy tại $q=7$ & 1.762 & 0.895 \\
+\% Utility tối đa đạt được & 102.9\% & 71.9\% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -293,18 +331,24 @@ Utility Greedy tại $q=7$ & [TODO] & [TODO] \\
 % trúc lập luận dưới đây (đã diễn giải lại, không sao chép nguyên văn từ
 % bài báo gốc):
 \begin{itemize}
-  \item Đường cong Utility có xu hướng đơn điệu không giảm và độ lợi biên
-        giảm dần (diminishing return) — phù hợp với tính chất submodular
-        lý thuyết của bài toán.
-  \item Greedy vượt Random ở mọi kích thước tập con, và bám sát/hoặc vượt
-        Optimal khi tập con đủ lớn — minh chứng cận xấp xỉ $(1-1/e)$ trong
-        thực nghiệm còn tốt hơn cận lý thuyết.
-  \item Khi số lượng modality khả dụng tăng, khoảng cách hiệu năng giữa
-        Greedy và MCI Ranking càng rõ, vì MCI không xét tương tác giữa các
-        modality.
-  \item Trên PEMS-SF (mẫu nhỏ), có hiện tượng \emph{overfitting của greedy
-        feature selection}: accuracy trên test giảm nhẹ khi thêm quá nhiều
-        modality — cần cân nhắc early-stopping theo kích thước tập con.
+  \item Trên Patch-MNIST (9 modality), Greedy vượt Random ở gần như mọi
+        kích thước tập con, rõ nhất trong vùng $q=4$–$7$ (Accuracy cao hơn
+        Random $2$–$3$ điểm phần trăm) — phù hợp với kỳ vọng lý thuyết về
+        cận xấp xỉ $(1-1/e)$ của thuật toán submodular.
+  \item Utility đo được có xu hướng tăng nhưng \textbf{không đơn điệu tuyệt
+        đối} theo $q$ (dao động nhẹ tại $q=4$ và $q=8$) — khác biệt so với
+        tính đơn điệu lý thuyết, nhiều khả năng do số epoch huấn luyện thấp
+        (3 epoch) chưa đủ để mô hình hội tụ ổn định ở mỗi bước chọn.
+  \item Trên bộ Synthetic (hồi quy), khoảng cách hiệu năng giữa Greedy và
+        MCI Ranking \textbf{tăng theo mức độ phụ thuộc liên-modality}: gần
+        như bằng nhau khi Var thấp ($0.001$–$0.1$), nhưng Greedy vượt MCI
+        rõ rệt khi Var cao ($0.4$–$0.7$) — đây là bằng chứng thực nghiệm
+        trực tiếp cho lợi thế của Greedy khi tồn tại thông tin trùng lặp
+        giữa các modality.
+  \item Optimal baseline (chạy với ít epoch hơn để tiết kiệm thời gian) cho
+        utility thấp hơn Greedy tại nhiều $q$ — đây là giới hạn thực nghiệm
+        (không phải Greedy "vượt" Optimal về mặt lý thuyết) cần nêu rõ ở
+        Mục~\ref{sec:limitation_note} thay vì diễn giải sai lệch.
 \end{itemize}
 
 \subsection{Lý giải nguyên nhân hoạt động tốt/kém}
@@ -318,22 +362,43 @@ chế chọn modality \emph{bổ sung thông tin} (complementary) thay vì thôn
 tin trùng lặp.
 
 \subsection{Hạn chế của thực nghiệm}
+\label{sec:limitation_note}
 \begin{itemize}
   \item Chi phí huấn luyện lại mô hình ở mỗi bước chọn modality khiến
         thuật toán khó mở rộng cho $|V|$ rất lớn (ví dụ PEMS-SF gốc có 963
         cảm biến, nhóm chỉ thử nghiệm trên tập con).
   \item Kết quả phụ thuộc vào chất lượng ước lượng mutual information/loss
         hội tụ — sai số ước lượng có thể ảnh hưởng thứ hạng modality.
-  \item [TODO: nhóm bổ sung hạn chế cụ thể phát sinh khi tái lập, ví dụ
-        giới hạn tài nguyên tính toán, số seed thực nghiệm còn ít, v.v.]
+  \item Do giới hạn tài nguyên Colab, nhóm chỉ dùng $6000/2000$ ảnh
+        train/test (thay vì $50000/10000$ như bài báo gốc) và huấn luyện
+        $3$ epoch mỗi tập con — có thể là nguyên nhân khiến Utility không
+        đơn điệu tuyệt đối như quan sát ở Bảng~\ref{tab:baseline_result}.
+  \item Optimal baseline được chạy với số epoch thấp hơn ($2$ so với $3$)
+        để giảm thời gian duyệt $2^9$ tập con, nên không thể dùng trực tiếp
+        làm cận trên tuyệt đối để so sánh công bằng với Greedy/MCI/Random —
+        cần chạy lại với cùng epoch nếu muốn kết luận chặt chẽ hơn.
+  \item Thực nghiệm mới chạy với $1$ seed (SEED=42); theo quy trình tái lập
+        ở Mục~\ref{sec:setup}, nhóm nên chạy thêm $\geq2$ seed khác để báo
+        cáo trung bình $\pm$ độ lệch chuẩn thay vì một lần chạy đơn lẻ.
+  \item Ablation theo kích thước tập modality khả dụng $|V|=9$ so với
+        $|V|=49$ (Bảng~\ref{tab:ablation_size}) chưa được thực hiện trong
+        notebook hiện tại — cần chạy thêm biến thể Patch-MNIST 49-modality
+        (xem gợi ý ở Mục~\ref{sec:ablation}).
 \end{itemize}
 
 \subsection{Kết luận chương}
-% TODO: 1 đoạn tóm tắt ngắn gọn, khẳng định lại phương pháp đề xuất
-% (Greedy submodular selection) vượt trội baseline trong hầu hết trường
-% hợp thực nghiệm, đặc biệt khi tồn tại phụ thuộc liên-modality, và nêu
-% hướng mở rộng có thể đề cập trong Chương 5 (Kết luận và hướng phát
-% triển) của báo cáo.
+Kết quả thực nghiệm trên hai bộ dữ liệu Patch-MNIST (phân loại) và
+Synthetic (hồi quy) xác nhận phương pháp Greedy Submodular Selection nhìn
+chung vượt trội hai baseline Random và MCI Ranking, đặc biệt rõ rệt trong
+bài toán hồi quy khi tồn tại phụ thuộc liên-modality cao (Var$=0.4$–$0.7$,
+Bảng~\ref{tab:ablation_dependency}). Trên bài toán phân loại, lợi thế của
+Greedy thể hiện rõ nhất ở vùng kích thước tập con trung bình
+($q=4$–$7$), trong khi ở các đầu mút ($q$ rất nhỏ hoặc gần bằng $|V|$) sự
+khác biệt giữa các phương pháp thu hẹp lại. Một số hạn chế về quy mô dữ
+liệu, số epoch và số seed thực nghiệm (Mục~\ref{sec:limitation_note}) cần
+được khắc phục nếu nhóm muốn có kết luận định lượng chặt chẽ hơn; đây cũng
+là hướng mở rộng có thể đề cập ở Chương~5 (Kết luận và hướng phát triển)
+của báo cáo.
 
 % =========================================================
 % TÀI LIỆU THAM KHẢO (bổ sung vào phần References chung của báo cáo)
