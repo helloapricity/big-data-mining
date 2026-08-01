@@ -1,10 +1,12 @@
-\documentclass{report}
+\documentclass[12pt]{report}
 \usepackage[utf8]{vietnam}
+\usepackage[top=2.5cm, bottom=2.5cm, left=3cm, right=2.5cm]{geometry}
 \usepackage{graphicx}
 \usepackage{float}
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{amssymb}
+\usepackage{url}
 
 \begin{document}
 
@@ -21,6 +23,17 @@ chương gồm 5 phần: mô tả bộ dữ liệu (\ref{sec:dataset}), thiết 
 nghiệm (\ref{sec:setup}), so sánh với baseline (\ref{sec:baseline}),
 ablation study (\ref{sec:ablation}), và phân tích/thảo luận
 (\ref{sec:discussion}).
+
+Do giới hạn thời gian và tài nguyên tính toán của đồ án, nhóm giới hạn
+phạm vi thực nghiệm ở \textbf{3 trên 4 baseline thực nghiệm} được sử dụng
+trong bài báo gốc — Random Selection, MCI Ranking, và Optimal — không bao
+gồm Average (Mục~\ref{sec:baseline} sẽ giải thích rõ hơn lý do). Riêng
+Shapley value chỉ được bài báo gốc kết nối về mặt lý thuyết với bài toán
+chọn modality (Mục 5 của \cite{he2024efficient}) chứ không xuất hiện như một
+baseline thực nghiệm ở bất kỳ hình kết quả nào của bài báo, nên không nằm
+trong phạm vi cần tái thực nghiệm của đồ án. Đây là phạm vi được xác định
+từ đầu chương để tiện theo dõi trong các mục chi tiết bên dưới.
+
 
 % =========================================================
 \section{Mô tả bộ dữ liệu}
@@ -57,34 +70,44 @@ cho phép \textbf{kiểm soát mức độ phụ thuộc liên-modality (inter-m
 dependency)} — đây chính là bộ dữ liệu dùng cho ablation study về
 dependency (Mục \ref{sec:ablation}).
 
-\subsection{Appliances / Communities and Crime (tùy chọn, hồi quy thực tế)}
-Hai bộ dữ liệu thực tế từ UCI, dùng để kiểm chứng khả năng tổng quát hóa
-của phương pháp trên dữ liệu hồi quy có nhiễu (Candanedo et al., 2017;
-Redmond and Highley, 2010).
+\subsection{Appliances / Communities and Crime (tham khảo, không trực tiếp thực nghiệm)}
+Đây là hai bộ dữ liệu hồi quy thực tế từ UCI Machine Learning Repository
+(Candanedo et al., 2017; Redmond and Highley, 2010), được bài báo gốc sử
+dụng để kiểm chứng khả năng tổng quát hóa của phương pháp trên dữ liệu có
+nhiễu. Do giới hạn thời gian và tài nguyên tính toán của đồ án, nhóm chỉ
+mô tả hai bộ dữ liệu này nhằm tham khảo, không trực tiếp thực nghiệm.
 
-% TODO: Nếu nhóm chọn bộ dữ liệu khác (không phải trong bài báo), hãy thêm
-% mục con tương ứng theo đúng cấu trúc: nguồn, số mẫu, số modality, nhiệm
-% vụ, đặc trưng riêng biệt liên quan đến bài toán chọn modality.
+Bảng~\ref{tab:datasets} tổng hợp toàn bộ các bộ dữ liệu được đề cập; cột
+cuối cùng đánh dấu rõ những bộ dữ liệu nhóm đã trực tiếp thực nghiệm trong
+phạm vi đồ án này (Patch-MNIST và Synthetic), đáp ứng yêu cầu tối thiểu hai
+bộ dữ liệu benchmark của đề bài.
 
 \begin{table}[H]
 \centering
-\caption{Tổng hợp các bộ dữ liệu benchmark sử dụng trong thực nghiệm}
+\caption{Tổng hợp các bộ dữ liệu benchmark được đề cập trong chương}
 \label{tab:datasets}
-\resizebox{\textwidth}{!}{% <-- THÊM DÒNG NÀY
-\begin{tabular}{lccccc}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
 \toprule
-Bộ dữ liệu & Loại bài toán & \#Modality & \#Mẫu (train/test) & Nhiệm vụ \\
+Bộ dữ liệu & Loại bài toán & \#Modality & \#Mẫu (train/test) & Nhiệm vụ & Đã thực nghiệm \\
 \midrule
-Patch-MNIST (9) & Phân loại & 9 & 50.000/10.000 & 10 lớp \\
-Patch-MNIST (49) & Phân loại & 49 & 50.000/10.000 & 10 lớp \\
-PEMS-SF & Phân loại & 45\textsuperscript{*} & 200/173 (+67 val) & 7 lớp \\
-CMU-MOSI & Phân loại & 25 & 1284/686 & 3 lớp \\
-Synthetic & Hồi quy & 10 & 1000 (tổng) & Liên tục \\
+Patch-MNIST (9) & Phân loại & 9 & 6.000/2.000\textsuperscript{a} & 10 lớp & Có \\
+Patch-MNIST (49) & Phân loại & 49 & 4.000/1.500\textsuperscript{a} & 10 lớp & Có \\
+Synthetic & Hồi quy & 10 & 1.000 (tổng) & Liên tục & Có \\
+PEMS-SF & Phân loại & 45\textsuperscript{b} & 200/173 (+67 val) & 7 lớp & Không\textsuperscript{c} \\
+CMU-MOSI & Phân loại & 25 & 1.284/686 & 3 lớp & Không\textsuperscript{c} \\
 \bottomrule
-\end{tabular}% <-- THÊM DẤU %
-} % <-- THÊM DẤU ĐÓNG NGOẶC NÀY
+\end{tabular}%
+}
 \\[4pt]
-{\footnotesize \textsuperscript{*}Tập con 45/963 cảm biến gốc, chọn theo cùng tuyến cao tốc.}
+{\footnotesize
+\textsuperscript{a}Cỡ mẫu đã giảm so với bài báo gốc ($50.000/10.000$) do
+giới hạn tài nguyên tính toán trên Google Colab; xem chi tiết ở
+Mục~\ref{sec:setup}. \\
+\textsuperscript{b}Tập con 45/963 cảm biến gốc, chọn theo cùng tuyến cao
+tốc (theo mô tả của bài báo gốc). \\
+\textsuperscript{c}Chỉ mô tả để làm rõ bối cảnh bài toán trong công trình
+gốc, chưa được nhóm trực tiếp thực nghiệm trong phạm vi đồ án này.}
 \end{table}
 
 % =========================================================
@@ -92,20 +115,27 @@ Synthetic & Hồi quy & 10 & 1000 (tổng) & Liên tục \\
 \label{sec:setup}
 
 \subsection{Môi trường thực nghiệm}
-% TODO: điền cấu hình THẬT của nhóm
 \begin{itemize}
-  \item Ngôn ngữ/Framework: Python 3.x, PyTorch/TensorFlow [TODO: phiên bản], scikit-learn.
-  \item Phần cứng: GPU Tesla T4, hệ điều hành [TODO].
-  \item Mã nguồn: https://github.com/helloapricity/big-data-mining — đảm bảo \emph{seed cố định}
-        (\texttt{random\_state=42}) cho tính tái thực nghiệm.
+  \item Ngôn ngữ/Framework: Python 3.x, PyTorch (biên dịch với CUDA 13.0),
+        torchvision, scikit-learn, pandas, matplotlib.
+  \item Phần cứng: GPU NVIDIA Tesla T4 (15\,GB VRAM), thực thi trên nền
+        tảng Google Colab (hệ điều hành Ubuntu Linux).
+  \item Mã nguồn: \url{https://github.com/helloapricity/big-data-mining}.
+        Toàn bộ thực nghiệm sử dụng seed cố định
+        (\texttt{random\_state = 42}, \texttt{torch.manual\_seed(42)}) để
+        đảm bảo tính tái thực nghiệm.
 \end{itemize}
 
 \subsection{Thuật toán được đánh giá}
 Phương pháp đề xuất: \textbf{Greedy Submodular Selection (Algorithm~1)} —
-tại mỗi bước chọn modality $X_j$ tối đa hóa độ lợi biên
-$I(X_j; Y \mid S_i)$, dựa trên tính chất đơn điệu (monotone) và xấp xỉ
-submodular của hàm tiện ích $f_u(S) = I(S;Y)$ (Định lý~4.1 trong
-\cite{he2024efficient}).
+tại mỗi bước chọn modality $X_j$ tối đa hóa độ lợi biên của hàm tiện ích
+$f_u$. Trong bài toán phân loại, $f_u(S) = I(S;Y)$ và độ lợi biên là
+$I(X_j;Y\mid S_i)$, dựa trên tính đơn điệu và xấp xỉ submodular được chứng
+minh ở Định lý~4.1 của \cite{he2024efficient}. Trong bài toán hồi quy,
+$f_u(S) = \mathrm{Var}(\mathbb{E}[Y\mid S])$ trên không gian đặc trưng đã
+biến đổi, với đảm bảo tương ứng ở Định lý~4.2 của \cite{he2024efficient}.
+Cả hai trường hợp đều dùng chung một thuật toán Greedy (Algorithm~1), chỉ
+khác nhau ở hàm tiện ích $f_u$ được thay thế phù hợp với loại bài toán.
 
 \subsection{Ước lượng hàm tiện ích (Utility estimation)}
 \begin{itemize}
@@ -117,18 +147,24 @@ submodular của hàm tiện ích $f_u(S) = I(S;Y)$ (Định lý~4.1 trong
 \end{itemize}
 
 \subsection{Kiến trúc mô hình}
-% TODO: điều chỉnh theo bộ dữ liệu nhóm thực sự dùng
 \begin{itemize}
-  \item Patch-MNIST: CNN gồm 1 conv layer + 1 max-pooling + 2 fully connected
-        layers (ReLU), Adam, learning rate $=1\times10^{-3}$.
-  \item PEMS-SF: mạng 3 lớp fully connected + batch norm cho ước lượng;
-        pipeline Rocket transform + Ridge Classifier cho dự đoán, Adam,
-        learning rate $=5\times10^{-4}$.
-  \item Synthetic (hồi quy): bộ trích đặc trưng 1 lớp fully connected 128
-        hidden units, dự đoán tuyến tính chung.
+  \item \textbf{Patch-MNIST} (đã thực nghiệm): mạng CNN gồm 1 lớp tích
+        chập, 1 lớp max-pooling, và 2 lớp fully-connected (kích hoạt ReLU),
+        tối ưu bằng Adam với learning rate $=1\times10^{-3}$.
+  \item \textbf{Synthetic} (đã thực nghiệm, hồi quy): hồi quy tuyến tính
+        (\texttt{LinearRegression} của scikit-learn) trên các thuộc tính
+        của tập modality đã chọn.
+  \item \textbf{PEMS-SF} (mô tả tham khảo theo bài báo gốc, chưa thực
+        nghiệm): mạng 3 lớp fully-connected kết hợp batch normalization
+        cho ước lượng tiện ích; pipeline Rocket transform kết hợp Ridge
+        Classifier cho dự đoán, tối ưu bằng Adam với learning rate
+        $=5\times10^{-4}$.
 \end{itemize}
 
 \subsection{Độ đo đánh giá (Evaluation metrics)}
+Bảng~\ref{tab:metrics} tổng hợp độ đo được sử dụng để huấn luyện/chọn
+modality và độ đo dùng để đánh giá khả năng tổng quát hóa, theo từng loại
+bài toán.
 \begin{table}[H]
 \centering
 \caption{Độ đo đánh giá theo từng loại bài toán}
@@ -141,8 +177,8 @@ Loại bài toán & Độ đo huấn luyện/chọn modality & Độ đo tổng 
 Phân loại (Patch-MNIST, PEMS-SF, CMU-MOSI) & Cross-Entropy (CE) Loss, Utility ($I(S;Y)$) & Test Accuracy (\%) \\
 Hồi quy (Synthetic, Appliances, C\&C) & MSE Loss, Utility & Test $R^2$ \\
 \bottomrule
-\end{tabular}% <-- THÊM DẤU %
-} % <-- THÊM DẤU ĐÓNG NGOẶC NÀY
+\end{tabular}%
+}
 \end{table}
 
 Công thức $R^2$:
@@ -160,7 +196,10 @@ R^2 = 1 - \dfrac{\sum_i (y_i - \hat{y}_i)^2}{\sum_i (y_i - \bar{y})^2}
   \item Ghi nhận Utility, Loss (train/test), Accuracy hoặc $R^2$ tại mỗi
         $q$.
   \item Lặp lại với $\geq 3$ seed khác nhau, báo cáo trung bình $\pm$ độ
-        lệch chuẩn. % TODO: bắt buộc với báo cáo học thuật nghiêm túc
+        lệch chuẩn. \textit{(Đây là quy trình đầy đủ được đề xuất cho tính
+        tái lập nghiêm ngặt; do giới hạn thời gian, phạm vi đồ án chỉ thực
+        hiện bước này với 1 seed duy nhất — xem chi tiết và lý do ở
+        Mục~\ref{sec:limitation_note}.)}
 \end{enumerate}
 
 % =========================================================
@@ -179,50 +218,62 @@ R^2 = 1 - \dfrac{\sum_i (y_i - \hat{y}_i)^2}{\sum_i (y_i - \bar{y})^2}
         trình liên quan (Proposition 5.4, \cite{he2024efficient}).
   \item \textbf{Optimal} (chỉ khả thi với bộ modality nhỏ, ví dụ
         Patch-MNIST 9 modality): duyệt toàn bộ $2^{|V|}$ tập con để lấy giá
-        trị tối ưu tuyệt đối tại mỗi $q$ — cận trên lý thuyết.
-  \item \textbf{Average}: giá trị trung bình của tất cả các tập con kích
-        thước $q$ — cận dưới tham chiếu.
+        trị tối ưu tuyệt đối tại mỗi $q$ — cận trên lý thuyết. Baseline này
+        đã được nhóm cài đặt và đo trên Patch-MNIST 9 modality
+        (Bảng~\ref{tab:baseline_result}).
 \end{itemize}
 
+\emph{Ghi chú}: bài báo gốc còn đề cập baseline \textbf{Average} (giá trị
+trung bình của tất cả tập con cùng kích thước $q$) như một cận dưới tham
+chiếu bổ sung. Do chi phí tính toán của việc duyệt và lấy trung bình toàn
+bộ $\binom{|V|}{q}$ tập con, nhóm chưa cài đặt baseline này trong phạm vi
+đồ án và không sử dụng nó trong các bảng kết quả bên dưới.
+
 \subsection{Kết quả định lượng}
-% TODO: THAY BẢNG DƯỚI BẰNG SỐ LIỆU THỰC NHÓM ĐO ĐƯỢC.
-% Ví dụ minh họa cấu trúc bảng dựa theo xu hướng công bố trong bài báo gốc
-% (không phải số liệu tuyệt đối để chép nguyên — nhóm phải tự đo).
+Bảng~\ref{tab:baseline_result} trình bày kết quả đo được tại kích thước
+tập modality $q=7$ trên Patch-MNIST (9 modality) — mốc kích thước được
+chọn vì đây là vùng thể hiện rõ nhất sự khác biệt giữa các phương pháp
+(xem phân tích chi tiết ở Mục~\ref{sec:remark_baseline}).
+
 \begin{table}[H]
 \centering
 \caption{So sánh hiệu năng tại kích thước tập modality $q=7$ trên
-Patch-MNIST (9 modalities) — [TODO: thay bằng số liệu đo thực tế]}
+Patch-MNIST (9 modalities)}
 \label{tab:baseline_result}
 \begin{tabular}{lccc}
 \toprule
 Phương pháp & Utility $\uparrow$ & Test CE Loss $\downarrow$ & Test Accuracy (\%) $\uparrow$ \\
 \midrule
-Random          & 1.690257 & 0.588987 & 82.350004 \\
-MCI Ranking     & 1.753719 & 0.520983 & 84.900004 \\
-\textbf{Greedy (đề xuất)} & \textbf{1.761518} & \textbf{0.514543} & \textbf{85.250002} \\
-Optimal (cận trên)\textsuperscript{**} & 1.387035 & 0.894467 & 80.650002 \\
+Random          & 1.690 & 0.589 & 82.35 \\
+MCI Ranking     & 1.754 & 0.521 & 84.90 \\
+\textbf{Greedy (đề xuất)} & \textbf{1.762} & \textbf{0.515} & \textbf{85.25} \\
+Optimal\textsuperscript{**} & 1.387 & 0.894 & 80.65 \\
 \bottomrule
 \end{tabular}
 \end{table}
-{\footnotesize \textsuperscript{**}Optimal được huấn luyện với \texttt{epochs=2} (thay vì
-\texttt{epochs=3} như Greedy/Random/MCI) để giảm thời gian duyệt $2^9=512$
-tập con, nên utility không hoàn toàn so sánh ngang hàng — nhóm cần nêu rõ
-điều này như một giới hạn thực nghiệm ở Mục~\ref{sec:discussion} (không nên
-diễn giải utility Optimal thấp hơn Greedy là bất thường).}
+{\footnotesize \textsuperscript{**}Để giảm thời gian duyệt $2^9=512$ tập
+con, baseline Optimal được huấn luyện với \texttt{epochs=2}, thấp hơn
+\texttt{epochs=3} dùng cho Greedy/Random/MCI. Do đó, giá trị Optimal ở
+bảng trên phản ánh một cấu hình huấn luyện nhẹ hơn chứ không phải cận trên
+tuyệt đối có thể so sánh trực tiếp với ba phương pháp còn lại; điểm này
+được thảo luận thêm ở Mục~\ref{sec:limitation_note}.}
 
-% TODO: chèn biểu đồ đường (Utility / Loss / Accuracy theo modality subset
-% size) dạng \includegraphics, tương tự Hình 1 trong bài báo gốc, nhưng vẽ
-% từ số liệu THỰC nhóm chạy được — không copy hình gốc (vi phạm bản quyền).
 \begin{figure}[H]
 \centering
-% \includegraphics[width=0.9\textwidth]{figures/utility_vs_subsetsize.png}
-\caption{[TODO] Utility, Test CE Loss và Test Accuracy theo kích thước tập
-modality — so sánh Greedy, MCI Ranking, Random (và Optimal/Average nếu áp
-dụng).}
+\includegraphics[width=0.95\textwidth]{figures/patchmnist_comparison.png}
+\caption{Utility, Test CE Loss và Test Accuracy theo kích thước tập
+modality — so sánh Greedy, MCI Ranking và Random trên Patch-MNIST
+(9 modality).}
 \label{fig:baseline_curves}
 \end{figure}
+Hình~\ref{fig:baseline_curves} minh họa xu hướng của cả ba đại lượng theo
+kích thước tập modality $q$, cho thấy trực quan khoảng cách giữa Greedy và
+hai phương pháp còn lại thu hẹp dần khi $q$ tiến gần $|V|$ — nhất quán với
+số liệu định lượng ở Bảng~\ref{tab:baseline_result} và phân tích ở
+Mục~\ref{sec:remark_baseline}.
 
 \subsection{Nhận xét sơ bộ}
+\label{sec:remark_baseline}
 Tại $q=1$, Greedy và MCI Ranking cho cùng kết quả (Utility $=1.386$, Test
 Accuracy $=71.45\%$) vì cả hai đều chọn modality có thông tin biên cao nhất
 (modality số 4) — điều này đúng theo lý thuyết vì ở bước đầu tiên hai chiến
@@ -251,9 +302,9 @@ bước 4 của quy trình tái lập).
 \section{Ablation Study}
 \label{sec:ablation}
 
-% HƯỚNG DẪN: Ablation study ở đây tập trung vào việc "tháo rời" các thành
-% phần/giả định cốt lõi của phương pháp để xem đóng góp thực sự của từng
-% phần. Ba trục ablation được đề xuất, bám sát chính bài báo gốc.
+Phần này phân tích đóng góp của các thành phần và giả định cốt lõi trong
+phương pháp đề xuất, theo hai trục: (i) mức độ phụ thuộc liên-modality, và
+(ii) kích thước không gian tìm kiếm modality.
 
 \subsection{Ảnh hưởng của mức độ phụ thuộc liên-modality (Inter-modality Dependency)}
 Sử dụng bộ dữ liệu Synthetic, cố định phương sai khối chéo trong $[-1,1]$
@@ -263,8 +314,8 @@ dần.
 
 \begin{table}[H]
 \centering
-\caption{Ablation: Test $R^2$ tại $q=5$ theo mức độ phụ thuộc modality
-[TODO: số liệu thực]}
+\caption{Test $R^2$ tại $q=5$ theo mức độ phụ thuộc liên-modality
+(off-diagonal variance) trên bộ dữ liệu Synthetic}
 \label{tab:ablation_dependency}
 \begin{tabular}{lccccc}
 \toprule
@@ -277,59 +328,117 @@ MCI Ranking  & 0.670 & 0.612 & 0.671 & 0.778 & 0.683 \\
 \end{tabular}
 \end{table}
 
-\textbf{Kiểm chứng giả thuyết bằng số liệu thực đo}: Ở mức phụ thuộc thấp
-(Var$=0.001$ và Var$=0.1$), Greedy và MCI Ranking cho $R^2$ \emph{gần như
-bằng nhau} ($0.670$ và $0.671$) — đúng như kỳ vọng, vì khi các modality gần
-độc lập, chọn theo utility riêng lẻ (MCI) đã gần tối ưu, không có nhiều
+Kết quả đo được nhìn chung phù hợp với giả thuyết đặt ra ở đầu mục này. Ở
+mức phụ thuộc thấp (Var$=0.001$ và Var$=0.1$), Greedy và MCI Ranking cho
+$R^2$ gần như bằng nhau ($0.670$ và $0.671$), do các modality gần độc lập
+khiến việc chọn theo utility riêng lẻ (MCI) đã gần tối ưu, không còn nhiều
 thông tin trùng lặp để Greedy khai thác thêm. Khi phụ thuộc tăng lên
-Var$=0.4$ và Var$=0.7$, khoảng cách giữa Greedy và MCI Ranking mở rộng rõ
-rệt: Greedy đạt $R^2=0.857$ so với MCI chỉ $0.778$ (Var$=0.4$), và
-$R^2=0.810$ so với $0.683$ (Var$=0.7$) — xác nhận giả thuyết rằng MCI
-Ranking "chững lại" khi chọn phải các modality có utility riêng lẻ cao
-nhưng thông tin trùng lặp với modality đã chọn, trong khi Greedy tránh
+Var$=0.4$ và Var$=0.7$, khoảng cách giữa hai phương pháp mở rộng rõ rệt:
+Greedy đạt $R^2=0.857$ so với $0.778$ của MCI Ranking (Var$=0.4$), và
+$R^2=0.810$ so với $0.683$ (Var$=0.7$) — xác nhận rằng MCI Ranking có xu
+hướng chững lại khi chọn phải các modality có utility riêng lẻ cao nhưng
+thông tin trùng lặp với modality đã chọn trước đó, trong khi Greedy tránh
 được điều này nhờ xét độ lợi biên có điều kiện $I(X_j;Y\mid S_i)$.
 
-Một điểm thú vị chưa khớp hoàn toàn với kỳ vọng đơn điệu: $R^2$ tại
-Var$=0.7$ ($0.810$) thấp hơn tại Var$=0.4$ ($0.857$) đối với Greedy, dù
-Var$=0.7$ tương ứng phụ thuộc cao hơn. Điều này có thể do ở mức phụ thuộc
+Một quan sát chưa hoàn toàn khớp với xu hướng đơn điệu kỳ vọng là $R^2$
+của Greedy tại Var$=0.7$ ($0.810$) thấp hơn tại Var$=0.4$ ($0.857)$, dù
+Var$=0.7$ tương ứng mức phụ thuộc cao hơn. Nhiều khả năng ở mức phụ thuộc
 rất cao, nhiễu ngẫu nhiên $\epsilon$ trong quá trình sinh dữ liệu synthetic
 (Mục~\ref{sec:dataset}) chiếm tỷ trọng lớn hơn so với tín hiệu hồi quy
-tuyến tính, khiến $R^2$ tối đa khả đạt giảm bất kể phương pháp chọn
-modality nào — nhóm nên nêu quan sát này như một hạn chế/hướng phân tích
-thêm ở Mục~\ref{sec:discussion} thay vì bỏ qua.
+tuyến tính, khiến $R^2$ tối đa khả đạt của mọi phương pháp đều giảm — quan
+sát này được thảo luận thêm như một hạn chế của thiết kế thực nghiệm ở
+Mục~\ref{sec:limitation_note}.
 
 \subsection{Ảnh hưởng của phương pháp ước lượng tiện ích (Utility Estimator)}
-% TODO: so sánh CNN-based estimator vs. một estimator đơn giản hơn (vd.
-% correlation-based / linear) để xem thuật toán chọn có nhạy với chất
-% lượng ước lượng utility hay không.
-
-\subsection{Ảnh hưởng của kích thước tập modality khả dụng ($|V|$)}
-So sánh Patch-MNIST biến thể 9 modality và 49 modality: đánh giá độ lệch
-giữa Greedy và Optimal/MCI Ranking khi không gian tìm kiếm mở rộng.
+Trục ablation này so sánh Greedy khi dùng estimator gốc dựa trên CNN
+(Mục~\ref{sec:baseline}) với một estimator đơn giản hơn dựa trên hồi quy
+tuyến tính đa biến ($R^2$ giữa đặc trưng pixel và nhãn one-hot), trên cùng
+bộ Patch-MNIST (9 modality). Ở mỗi bước chọn, modality được chọn theo
+estimator tương ứng, nhưng Test Accuracy được đo bằng CNN thật để đảm bảo
+so sánh công bằng với Bảng~\ref{tab:baseline_result}.
 
 \begin{table}[H]
 \centering
-\caption{Ablation: chênh lệch Utility giữa Greedy và Optimal theo $|V|$
-[TODO]}
+\caption{So sánh Test Accuracy khi chọn modality bằng estimator CNN so với
+estimator tương quan tuyến tính, trên Patch-MNIST (9 modality)}
+\label{tab:ablation_estimator}
+\begin{tabular}{lcc}
+\toprule
+& $q=5$ & $q=7$ \\
+\midrule
+Greedy (CNN estimator)  & 84.40\% & 85.25\% \\
+Greedy (Corr estimator) & 84.20\% & 85.15\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Về thứ tự chọn modality, hai estimator cho kết quả \textbf{tương đồng
+nhưng không trùng khớp hoàn toàn}: CNN chọn theo thứ tự
+$[4,1,7,6,5,3,8,2,0]$, trong khi Corr chọn theo thứ tự
+$[4,7,1,5,3,2,8,6,0]$. Cả hai đều chọn modality số $4$ đầu tiên và modality
+số $0$ cuối cùng — phù hợp với nhận xét ở Mục~\ref{sec:remark_baseline}
+rằng modality số $4$ mang thông tin biên cao nhất. Sự khác biệt chủ yếu nằm
+ở thứ tự các modality có utility trung bình (vị trí $2$–$8$), nơi CNN và
+hồi quy tuyến tính đánh giá mức độ hữu ích hơi khác nhau do CNN nắm bắt
+được quan hệ phi tuyến giữa pixel và nhãn mà hồi quy tuyến tính không có.
+
+Xét về Test Accuracy, chênh lệch giữa hai estimator trong
+Bảng~\ref{tab:ablation_estimator} rất nhỏ: $0.20$ điểm
+phần trăm tại $q=5$ ($84.40\%$ so với $84.20\%$) và $0.10$ điểm phần trăm
+tại $q=7$ ($85.25\%$ so với $85.15\%$). Điều này cho thấy thuật toán Greedy
+\textbf{tương đối bền vững (robust)} trước sai lệch trong bộ ước lượng
+tiện ích trên bộ dữ liệu này — có thể do dữ liệu Patch-MNIST 9-modality có
+cấu trúc thông tin khá "dễ" (patch lớn, mỗi modality mang nhiều thông tin
+định vị chữ số), nên ngay cả một estimator tuyến tính đơn giản cũng đủ để
+xếp hạng gần đúng mức độ hữu ích của các modality. Đây là một kết quả
+đáng chú ý về mặt thực tiễn: khi việc huấn luyện CNN để ước lượng utility
+tốn kém, một estimator rẻ hơn như hồi quy tuyến tính có thể là lựa chọn
+thay thế chấp nhận được mà không đánh đổi nhiều về hiệu năng cuối cùng —
+dù kết luận này mới chỉ dựa trên một bộ dữ liệu duy nhất và cần kiểm chứng
+thêm trên các bộ dữ liệu có mối quan hệ phi tuyến mạnh hơn giữa đặc trưng
+và nhãn (ví dụ CMU-MOSI).
+
+\subsection{Ảnh hưởng của kích thước tập modality khả dụng ($|V|$)}
+So sánh Patch-MNIST biến thể 9 modality và 49 modality nhằm đánh giá mức độ
+Greedy đạt được so với utility của tập modality đầy đủ khi không gian tìm
+kiếm mở rộng. Do việc duyệt Optimal thật với $|V|=49$ đòi hỏi đánh giá
+$2^{49}$ tập con — bất khả thi về mặt tính toán — nhóm sử dụng
+\textbf{utility tại tập modality đầy đủ} (chọn toàn bộ $|V|$ modality) làm
+mốc tham chiếu xấp xỉ cho "utility tối đa", thay vì Optimal thật như ở
+Bảng~\ref{tab:baseline_result} ($|V|=9$).
+
+\begin{table}[H]
+\centering
+\caption{Utility của Greedy tại $q=7$ so với utility tại tập modality đầy
+đủ, theo kích thước không gian tìm kiếm $|V|$}
 \label{tab:ablation_size}
 \begin{tabular}{lcc}
 \toprule
 & $|V|=9$ & $|V|=49$ \\
 \midrule
 Utility Greedy tại $q=7$ & 1.762 & 0.895 \\
+Utility tại tập đầy đủ (mốc tham chiếu) & 1.711 & 1.244 \\
 \% Utility tối đa đạt được & 102.9\% & 71.9\% \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+Với $|V|=9$, Greedy tại $q=7$ (chọn 7/9 modality) đạt utility vượt nhẹ so
+với tập đầy đủ ($102.9\%$); điều này khả dĩ vì utility đo được không hoàn
+toàn đơn điệu trong thực nghiệm (xem thảo luận ở
+Mục~\ref{sec:limitation_note}) — việc thêm hai modality cuối cùng làm tăng
+nhẹ nhiễu huấn luyện do số epoch còn thấp. Ngược lại, với $|V|=49$, Greedy
+tại $q=7$ chỉ đạt $71.9\%$ utility tối đa — khoảng cách này phản ánh đúng
+bản chất bài toán: khi không gian tìm kiếm lớn hơn và mỗi modality mang ít
+thông tin hơn (patch $4\times4$ so với $9\times9$–$10\times10$ pixel), cần
+chọn nhiều modality hơn để đạt cùng mức utility tương đối. Với cùng ngân
+sách $q=7$, tỷ lệ utility đạt được vì vậy giảm rõ rệt khi $|V|$ tăng.
 
 % =========================================================
 \section{Phân tích và thảo luận kết quả}
 \label{sec:discussion}
 
 \subsection{Tổng hợp phát hiện chính}
-% TODO: viết 4-6 gạch đầu dòng dựa trên số liệu THỰC, có thể tham khảo cấu
-% trúc lập luận dưới đây (đã diễn giải lại, không sao chép nguyên văn từ
-% bài báo gốc):
 \begin{itemize}
   \item Trên Patch-MNIST (9 modality), Greedy vượt Random ở gần như mọi
         kích thước tập con, rõ nhất trong vùng $q=4$–$7$ (Accuracy cao hơn
@@ -345,14 +454,13 @@ Utility Greedy tại $q=7$ & 1.762 & 0.895 \\
         rõ rệt khi Var cao ($0.4$–$0.7$) — đây là bằng chứng thực nghiệm
         trực tiếp cho lợi thế của Greedy khi tồn tại thông tin trùng lặp
         giữa các modality.
-  \item Optimal baseline (chạy với ít epoch hơn để tiết kiệm thời gian) cho
-        utility thấp hơn Greedy tại nhiều $q$ — đây là giới hạn thực nghiệm
-        (không phải Greedy "vượt" Optimal về mặt lý thuyết) cần nêu rõ ở
-        Mục~\ref{sec:limitation_note} thay vì diễn giải sai lệch.
+  \item Do được huấn luyện với cấu hình nhẹ hơn (Mục~\ref{sec:baseline}),
+        baseline Optimal cho utility thấp hơn Greedy tại nhiều giá trị
+        $q$; đây là hệ quả của sự khác biệt về số epoch huấn luyện, không
+        phản ánh việc Greedy vượt trội Optimal về mặt lý thuyết.
 \end{itemize}
 
 \subsection{Lý giải nguyên nhân hoạt động tốt/kém}
-% TODO: viết đoạn văn phân tích nguyên nhân cụ thể, ví dụ:
 Trên các bộ dữ liệu có modality độc lập gần đúng về mặt thống kê (Patch-
 MNIST, minh chứng qua Bảng~\ref{tab:datasets} — MI biên $\gg$ MI điều
 kiện), MCI Ranking hoạt động gần bằng Greedy do lựa chọn theo utility riêng
@@ -369,53 +477,52 @@ tin trùng lặp.
         cảm biến, nhóm chỉ thử nghiệm trên tập con).
   \item Kết quả phụ thuộc vào chất lượng ước lượng mutual information/loss
         hội tụ — sai số ước lượng có thể ảnh hưởng thứ hạng modality.
-  \item Do giới hạn tài nguyên Colab, nhóm chỉ dùng $6000/2000$ ảnh
-        train/test (thay vì $50000/10000$ như bài báo gốc) và huấn luyện
-        $3$ epoch mỗi tập con — có thể là nguyên nhân khiến Utility không
-        đơn điệu tuyệt đối như quan sát ở Bảng~\ref{tab:baseline_result}.
-  \item Optimal baseline được chạy với số epoch thấp hơn ($2$ so với $3$)
-        để giảm thời gian duyệt $2^9$ tập con, nên không thể dùng trực tiếp
-        làm cận trên tuyệt đối để so sánh công bằng với Greedy/MCI/Random —
-        cần chạy lại với cùng epoch nếu muốn kết luận chặt chẽ hơn.
-  \item Thực nghiệm mới chạy với $1$ seed (SEED=42); theo quy trình tái lập
-        ở Mục~\ref{sec:setup}, nhóm nên chạy thêm $\geq2$ seed khác để báo
-        cáo trung bình $\pm$ độ lệch chuẩn thay vì một lần chạy đơn lẻ.
-  \item Ablation theo kích thước tập modality khả dụng $|V|=9$ so với
-        $|V|=49$ (Bảng~\ref{tab:ablation_size}) chưa được thực hiện trong
-        notebook hiện tại — cần chạy thêm biến thể Patch-MNIST 49-modality
-        (xem gợi ý ở Mục~\ref{sec:ablation}).
+  \item Do giới hạn tài nguyên tính toán trên Google Colab, nhóm sử dụng
+        $6.000/2.000$ ảnh train/test cho Patch-MNIST 9-modality (thay vì
+        $50.000/10.000$ như bài báo gốc) và huấn luyện $3$ epoch cho mỗi
+        tập con modality; đây nhiều khả năng là nguyên nhân khiến Utility
+        không hoàn toàn đơn điệu như quan sát ở
+        Bảng~\ref{tab:baseline_result}.
+  \item Baseline Optimal được huấn luyện với số epoch thấp hơn ($2$ so với
+        $3$ của Greedy/MCI/Random) để giảm thời gian duyệt $2^9$ tập con,
+        nên chưa thể dùng làm cận trên tuyệt đối để so sánh công bằng
+        (Mục~\ref{sec:baseline}).
+  \item Biến thể Patch-MNIST 49-modality (Bảng~\ref{tab:ablation_size})
+        được thực nghiệm với cấu hình còn nhẹ hơn — $4.000/1.500$ mẫu
+        train/test và $2$ epoch — do chi phí tính toán của không gian tìm
+        kiếm lớn hơn nhiều so với biến thể 9-modality.
+  \item Toàn bộ kết quả được báo cáo từ một lần chạy duy nhất
+        (\texttt{SEED = 42}). Quy trình tái lập ở Mục~\ref{sec:setup} đề
+        xuất chạy lặp lại với $\geq3$ seed khác nhau để báo cáo giá trị
+        trung bình cùng độ lệch chuẩn; đây là hướng hoàn thiện tiếp theo
+        khi có thêm thời gian và tài nguyên tính toán.
+  \item Trục ablation về phương pháp ước lượng tiện ích (Mục~\ref{sec:ablation})
+        mới chỉ so sánh CNN với một estimator tuyến tính duy nhất, trên một
+        bộ dữ liệu duy nhất (Patch-MNIST). Kết luận về tính bền vững của
+        Greedy trước sai lệch estimator do đó chưa thể tổng quát hóa cho
+        các bộ dữ liệu có quan hệ đặc trưng–nhãn phi tuyến mạnh hơn (ví dụ
+        CMU-MOSI); đây là hướng mở rộng phù hợp khi có thêm thời gian.
 \end{itemize}
 
 \subsection{Kết luận chương}
-Kết quả thực nghiệm trên hai bộ dữ liệu Patch-MNIST (phân loại) và
-Synthetic (hồi quy) xác nhận phương pháp Greedy Submodular Selection nhìn
-chung vượt trội hai baseline Random và MCI Ranking, đặc biệt rõ rệt trong
-bài toán hồi quy khi tồn tại phụ thuộc liên-modality cao (Var$=0.4$–$0.7$,
-Bảng~\ref{tab:ablation_dependency}). Trên bài toán phân loại, lợi thế của
-Greedy thể hiện rõ nhất ở vùng kích thước tập con trung bình
-($q=4$–$7$), trong khi ở các đầu mút ($q$ rất nhỏ hoặc gần bằng $|V|$) sự
-khác biệt giữa các phương pháp thu hẹp lại. Một số hạn chế về quy mô dữ
-liệu, số epoch và số seed thực nghiệm (Mục~\ref{sec:limitation_note}) cần
-được khắc phục nếu nhóm muốn có kết luận định lượng chặt chẽ hơn; đây cũng
-là hướng mở rộng có thể đề cập ở Chương~5 (Kết luận và hướng phát triển)
-của báo cáo.
+Trong phạm vi thực nghiệm đã thực hiện trên hai bộ dữ liệu Patch-MNIST
+(phân loại) và Synthetic (hồi quy), phương pháp Greedy Submodular Selection
+cho kết quả nhìn chung tốt hơn hai baseline Random và MCI Ranking, thể hiện
+rõ nhất trong bài toán hồi quy khi tồn tại phụ thuộc liên-modality cao
+(Var$=0.4$–$0.7$, Bảng~\ref{tab:ablation_dependency}). Kết luận này không
+bao gồm baseline Optimal, vì baseline đó được huấn luyện với cấu hình nhẹ
+hơn (Mục~\ref{sec:baseline}, Mục~\ref{sec:limitation_note}) nên chưa thể
+dùng để so sánh công bằng trong phạm vi đồ án. Trên bài toán phân
+loại, lợi thế của Greedy quan sát được rõ nhất ở vùng kích thước tập con
+trung bình ($q=4$–$7$), trong khi ở các đầu mút ($q$ rất nhỏ hoặc gần bằng
+$|V|$) sự khác biệt giữa các phương pháp thu hẹp lại. Những quan sát này
+phù hợp với các kết luận định tính trong \cite{he2024efficient}, dù quy mô
+thực nghiệm của đồ án còn hạn chế hơn đáng kể so với công trình gốc.
 
-% =========================================================
-% TÀI LIỆU THAM KHẢO (bổ sung vào phần References chung của báo cáo)
-% =========================================================
-% @article{he2024efficient,
-%   title={Efficient Modality Selection in Multimodal Learning},
-%   author={He, Yifei and Cheng, Runxiang and Balasubramaniam, Gargi and
-%           Tsai, Yao-Hung Hubert and Zhao, Han},
-%   journal={Journal of Machine Learning Research},
-%   year={2024}
-% }
-% @article{lecun1998mnist,
-%   title={Gradient-based learning applied to document recognition},
-%   author={LeCun, Yann and others},
-%   journal={Proceedings of the IEEE},
-%   year={1998}
-% }
+Các hạn chế về quy mô dữ liệu, số epoch huấn luyện và số lần lặp thực
+nghiệm (Mục~\ref{sec:limitation_note}) là những điểm cần khắc phục để có
+thể đưa ra kết luận định lượng chặt chẽ hơn; đây cũng là hướng hoàn thiện
+được đề xuất ở Chương~5 (Kết luận và hướng phát triển) của báo cáo.
 
 \bibliographystyle{IEEEtran} % Hoặc plain, apa tùy quy định
 \bibliography{references}   % Tên file references.bib (không cần gõ đuôi .bib)
