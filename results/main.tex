@@ -1,5 +1,6 @@
-\documentclass{report}
+\documentclass[12pt]{report}
 \usepackage[utf8]{vietnam}
+\usepackage[top=2.5cm, bottom=2.5cm, left=3cm, right=2.5cm]{geometry}
 \usepackage{graphicx}
 \usepackage{float}
 \usepackage{booktabs}
@@ -22,6 +23,17 @@ chương gồm 5 phần: mô tả bộ dữ liệu (\ref{sec:dataset}), thiết 
 nghiệm (\ref{sec:setup}), so sánh với baseline (\ref{sec:baseline}),
 ablation study (\ref{sec:ablation}), và phân tích/thảo luận
 (\ref{sec:discussion}).
+
+Do giới hạn thời gian và tài nguyên tính toán của đồ án, nhóm giới hạn
+phạm vi thực nghiệm ở \textbf{3 trên 4 baseline thực nghiệm} được sử dụng
+trong bài báo gốc — Random Selection, MCI Ranking, và Optimal — không bao
+gồm Average (Mục~\ref{sec:baseline} sẽ giải thích rõ hơn lý do). Riêng
+Shapley value chỉ được bài báo gốc kết nối về mặt lý thuyết với bài toán
+chọn modality (Mục 5 của \cite{he2024efficient}) chứ không xuất hiện như một
+baseline thực nghiệm ở bất kỳ hình kết quả nào của bài báo, nên không nằm
+trong phạm vi cần tái thực nghiệm của đồ án. Đây là phạm vi được xác định
+từ đầu chương để tiện theo dõi trong các mục chi tiết bên dưới.
+
 
 % =========================================================
 \section{Mô tả bộ dữ liệu}
@@ -116,10 +128,14 @@ gốc, chưa được nhóm trực tiếp thực nghiệm trong phạm vi đồ 
 
 \subsection{Thuật toán được đánh giá}
 Phương pháp đề xuất: \textbf{Greedy Submodular Selection (Algorithm~1)} —
-tại mỗi bước chọn modality $X_j$ tối đa hóa độ lợi biên
-$I(X_j; Y \mid S_i)$, dựa trên tính chất đơn điệu (monotone) và xấp xỉ
-submodular của hàm tiện ích $f_u(S) = I(S;Y)$ (Định lý~4.1 trong
-\cite{he2024efficient}).
+tại mỗi bước chọn modality $X_j$ tối đa hóa độ lợi biên của hàm tiện ích
+$f_u$. Trong bài toán phân loại, $f_u(S) = I(S;Y)$ và độ lợi biên là
+$I(X_j;Y\mid S_i)$, dựa trên tính đơn điệu và xấp xỉ submodular được chứng
+minh ở Định lý~4.1 của \cite{he2024efficient}. Trong bài toán hồi quy,
+$f_u(S) = \mathrm{Var}(\mathbb{E}[Y\mid S])$ trên không gian đặc trưng đã
+biến đổi, với đảm bảo tương ứng ở Định lý~4.2 của \cite{he2024efficient}.
+Cả hai trường hợp đều dùng chung một thuật toán Greedy (Algorithm~1), chỉ
+khác nhau ở hàm tiện ích $f_u$ được thay thế phù hợp với loại bài toán.
 
 \subsection{Ước lượng hàm tiện ích (Utility estimation)}
 \begin{itemize}
@@ -146,6 +162,9 @@ submodular của hàm tiện ích $f_u(S) = I(S;Y)$ (Định lý~4.1 trong
 \end{itemize}
 
 \subsection{Độ đo đánh giá (Evaluation metrics)}
+Bảng~\ref{tab:metrics} tổng hợp độ đo được sử dụng để huấn luyện/chọn
+modality và độ đo dùng để đánh giá khả năng tổng quát hóa, theo từng loại
+bài toán.
 \begin{table}[H]
 \centering
 \caption{Độ đo đánh giá theo từng loại bài toán}
@@ -158,8 +177,8 @@ Loại bài toán & Độ đo huấn luyện/chọn modality & Độ đo tổng 
 Phân loại (Patch-MNIST, PEMS-SF, CMU-MOSI) & Cross-Entropy (CE) Loss, Utility ($I(S;Y)$) & Test Accuracy (\%) \\
 Hồi quy (Synthetic, Appliances, C\&C) & MSE Loss, Utility & Test $R^2$ \\
 \bottomrule
-\end{tabular}% <-- THÊM DẤU %
-} % <-- THÊM DẤU ĐÓNG NGOẶC NÀY
+\end{tabular}%
+}
 \end{table}
 
 Công thức $R^2$:
@@ -177,7 +196,10 @@ R^2 = 1 - \dfrac{\sum_i (y_i - \hat{y}_i)^2}{\sum_i (y_i - \bar{y})^2}
   \item Ghi nhận Utility, Loss (train/test), Accuracy hoặc $R^2$ tại mỗi
         $q$.
   \item Lặp lại với $\geq 3$ seed khác nhau, báo cáo trung bình $\pm$ độ
-        lệch chuẩn.
+        lệch chuẩn. \textit{(Đây là quy trình đầy đủ được đề xuất cho tính
+        tái lập nghiêm ngặt; do giới hạn thời gian, phạm vi đồ án chỉ thực
+        hiện bước này với 1 seed duy nhất — xem chi tiết và lý do ở
+        Mục~\ref{sec:limitation_note}.)}
 \end{enumerate}
 
 % =========================================================
@@ -244,6 +266,11 @@ modality — so sánh Greedy, MCI Ranking và Random trên Patch-MNIST
 (9 modality).}
 \label{fig:baseline_curves}
 \end{figure}
+Hình~\ref{fig:baseline_curves} minh họa xu hướng của cả ba đại lượng theo
+kích thước tập modality $q$, cho thấy trực quan khoảng cách giữa Greedy và
+hai phương pháp còn lại thu hẹp dần khi $q$ tiến gần $|V|$ — nhất quán với
+số liệu định lượng ở Bảng~\ref{tab:baseline_result} và phân tích ở
+Mục~\ref{sec:remark_baseline}.
 
 \subsection{Nhận xét sơ bộ}
 \label{sec:remark_baseline}
@@ -355,7 +382,8 @@ rằng modality số $4$ mang thông tin biên cao nhất. Sự khác biệt ch�
 hồi quy tuyến tính đánh giá mức độ hữu ích hơi khác nhau do CNN nắm bắt
 được quan hệ phi tuyến giữa pixel và nhãn mà hồi quy tuyến tính không có.
 
-Xét về Test Accuracy, chênh lệch giữa hai estimator rất nhỏ: $0.20$ điểm
+Xét về Test Accuracy, chênh lệch giữa hai estimator trong
+Bảng~\ref{tab:ablation_estimator} rất nhỏ: $0.20$ điểm
 phần trăm tại $q=5$ ($84.40\%$ so với $84.20\%$) và $0.10$ điểm phần trăm
 tại $q=7$ ($85.25\%$ so với $85.15\%$). Điều này cho thấy thuật toán Greedy
 \textbf{tương đối bền vững (robust)} trước sai lệch trong bộ ước lượng
@@ -481,7 +509,10 @@ Trong phạm vi thực nghiệm đã thực hiện trên hai bộ dữ liệu Pa
 (phân loại) và Synthetic (hồi quy), phương pháp Greedy Submodular Selection
 cho kết quả nhìn chung tốt hơn hai baseline Random và MCI Ranking, thể hiện
 rõ nhất trong bài toán hồi quy khi tồn tại phụ thuộc liên-modality cao
-(Var$=0.4$–$0.7$, Bảng~\ref{tab:ablation_dependency}). Trên bài toán phân
+(Var$=0.4$–$0.7$, Bảng~\ref{tab:ablation_dependency}). Kết luận này không
+bao gồm baseline Optimal, vì baseline đó được huấn luyện với cấu hình nhẹ
+hơn (Mục~\ref{sec:baseline}, Mục~\ref{sec:limitation_note}) nên chưa thể
+dùng để so sánh công bằng trong phạm vi đồ án. Trên bài toán phân
 loại, lợi thế của Greedy quan sát được rõ nhất ở vùng kích thước tập con
 trung bình ($q=4$–$7$), trong khi ở các đầu mút ($q$ rất nhỏ hoặc gần bằng
 $|V|$) sự khác biệt giữa các phương pháp thu hẹp lại. Những quan sát này
