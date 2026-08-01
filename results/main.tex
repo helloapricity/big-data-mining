@@ -1,0 +1,358 @@
+\documentclass{report}
+\usepackage[utf8]{vietnam}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+\begin{document}
+
+\chapter{Thực nghiệm và phân tích}
+\label{chap:thucnghiem}
+
+\section{Giới thiệu chương}
+Chương này trình bày toàn bộ quá trình thực nghiệm nhằm kiểm chứng và đánh
+giá phương pháp \emph{Chọn phương thức dựa trên tối ưu hóa submodular
+(Greedy Modality Selection)} được đề xuất trong \cite{he2024efficient}, áp
+dụng cho hai bài toán: (i) phân loại (classification) và (ii) hồi quy
+(regression) trong học đa phương thức (multimodal learning). Cấu trúc
+chương gồm 5 phần: mô tả bộ dữ liệu (\ref{sec:dataset}), thiết lập thực
+nghiệm (\ref{sec:setup}), so sánh với baseline (\ref{sec:baseline}),
+ablation study (\ref{sec:ablation}), và phân tích/thảo luận
+(\ref{sec:discussion}).
+
+% =========================================================
+\section{Mô tả bộ dữ liệu}
+\label{sec:dataset}
+
+\subsection{Patch-MNIST (semi-synthetic)}
+Patch-MNIST là bộ dữ liệu bán tổng hợp được xây dựng từ MNIST
+\cite{lecun1998mnist} bằng cách chia mỗi ảnh $28\times28$ thành các patch
+vuông không chồng lấp; mỗi vị trí patch được xem là \emph{một phương thức
+(modality)}. Bài báo gốc thử nghiệm hai biến thể:
+\begin{itemize}
+  \item \textbf{49 modalities}: mỗi patch kích thước $4\times4$ pixel.
+  \item \textbf{9 modalities}: mỗi patch có cạnh $9$–$10$ pixel.
+\end{itemize}
+Đặc trưng: 10 lớp đầu ra, 50.000 ảnh huấn luyện, 10.000 ảnh kiểm tra.
+
+\subsection{PEMS-SF (chuỗi thời gian thực tế)}
+Bộ dữ liệu từ UCI Machine Learning Repository, biểu diễn tỷ lệ chiếm dụng
+giao thông (traffic occupancy rate) của các tuyến cao tốc khu vực Vịnh San
+Francisco, thu từ 963 cảm biến, mỗi cảm biến $=$ một modality với chuỗi
+thời gian 144 bước (được hạ mẫu còn 36 bước). Nhiệm vụ: phân loại ngày
+trong tuần (7 lớp). Do chi phí tính toán $O(q|V|)$, bài báo chỉ dùng 45/963
+cảm biến; tổng 440 mẫu (train/val/test $=200/67/173$).
+
+\subsection{CMU-MOSI (đa phương thức thực tế)}
+Benchmark phổ biến trong affective computing, gồm 20 modality thị giác và 5
+modality âm thanh (đặc trưng theo thời gian), nhiệm vụ phân loại cảm xúc
+3 lớp (tích cực/trung tính/tiêu cực). Kích thước train/test: 1284/686 mẫu.
+
+\subsection{Synthetic (hồi quy)}
+1000 mẫu, 10 modality, mỗi modality gồm 3 thuộc tính lấy mẫu từ phân phối
+Gaussian đa biến với ma trận hiệp phương sai khối chéo (block-diagonal),
+cho phép \textbf{kiểm soát mức độ phụ thuộc liên-modality (inter-modality
+dependency)} — đây chính là bộ dữ liệu dùng cho ablation study về
+dependency (Mục \ref{sec:ablation}).
+
+\subsection{Appliances / Communities and Crime (tùy chọn, hồi quy thực tế)}
+Hai bộ dữ liệu thực tế từ UCI, dùng để kiểm chứng khả năng tổng quát hóa
+của phương pháp trên dữ liệu hồi quy có nhiễu (Candanedo et al., 2017;
+Redmond and Highley, 2010).
+
+% TODO: Nếu nhóm chọn bộ dữ liệu khác (không phải trong bài báo), hãy thêm
+% mục con tương ứng theo đúng cấu trúc: nguồn, số mẫu, số modality, nhiệm
+% vụ, đặc trưng riêng biệt liên quan đến bài toán chọn modality.
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp các bộ dữ liệu benchmark sử dụng trong thực nghiệm}
+\label{tab:datasets}
+\resizebox{\textwidth}{!}{% <-- THÊM DÒNG NÀY
+\begin{tabular}{lccccc}
+\toprule
+Bộ dữ liệu & Loại bài toán & \#Modality & \#Mẫu (train/test) & Nhiệm vụ \\
+\midrule
+Patch-MNIST (9) & Phân loại & 9 & 50.000/10.000 & 10 lớp \\
+Patch-MNIST (49) & Phân loại & 49 & 50.000/10.000 & 10 lớp \\
+PEMS-SF & Phân loại & 45\textsuperscript{*} & 200/173 (+67 val) & 7 lớp \\
+CMU-MOSI & Phân loại & 25 & 1284/686 & 3 lớp \\
+Synthetic & Hồi quy & 10 & 1000 (tổng) & Liên tục \\
+\bottomrule
+\end{tabular}% <-- THÊM DẤU %
+} % <-- THÊM DẤU ĐÓNG NGOẶC NÀY
+\\[4pt]
+{\footnotesize \textsuperscript{*}Tập con 45/963 cảm biến gốc, chọn theo cùng tuyến cao tốc.}
+\end{table}
+
+% =========================================================
+\section{Thiết lập thực nghiệm}
+\label{sec:setup}
+
+\subsection{Môi trường thực nghiệm}
+% TODO: điền cấu hình THẬT của nhóm
+\begin{itemize}
+  \item Ngôn ngữ/Framework: Python 3.x, PyTorch/TensorFlow [TODO: phiên bản], scikit-learn.
+  \item Phần cứng: CPU/GPU [TODO: loại GPU, RAM], hệ điều hành [TODO].
+  \item Mã nguồn: [TODO: link GitHub repo của nhóm] — đảm bảo \emph{seed cố định}
+        (\texttt{random\_state=42}) cho tính tái thực nghiệm.
+\end{itemize}
+
+\subsection{Thuật toán được đánh giá}
+Phương pháp đề xuất: \textbf{Greedy Submodular Selection (Algorithm~1)} —
+tại mỗi bước chọn modality $X_j$ tối đa hóa độ lợi biên
+$I(X_j; Y \mid S_i)$, dựa trên tính chất đơn điệu (monotone) và xấp xỉ
+submodular của hàm tiện ích $f_u(S) = I(S;Y)$ (Định lý~4.1 trong
+\cite{he2024efficient}).
+
+\subsection{Ước lượng hàm tiện ích (Utility estimation)}
+\begin{itemize}
+  \item \textbf{Phân loại}: $f_u(S)=I(S;Y)=H(Y)-H(Y\mid S)$, xấp xỉ
+        $H(Y\mid S)$ bằng cross-entropy loss hội tụ khi huấn luyện mô hình
+        dự đoán trên tập modality $S$.
+  \item \textbf{Hồi quy}: tiện ích $=$ hiệu giữa MSE loss hội tụ khi dùng
+        modality hằng số $\ell_0$ và MSE loss khi dùng modality quan tâm.
+\end{itemize}
+
+\subsection{Kiến trúc mô hình}
+% TODO: điều chỉnh theo bộ dữ liệu nhóm thực sự dùng
+\begin{itemize}
+  \item Patch-MNIST: CNN gồm 1 conv layer + 1 max-pooling + 2 fully connected
+        layers (ReLU), Adam, learning rate $=1\times10^{-3}$.
+  \item PEMS-SF: mạng 3 lớp fully connected + batch norm cho ước lượng;
+        pipeline Rocket transform + Ridge Classifier cho dự đoán, Adam,
+        learning rate $=5\times10^{-4}$.
+  \item Synthetic (hồi quy): bộ trích đặc trưng 1 lớp fully connected 128
+        hidden units, dự đoán tuyến tính chung.
+\end{itemize}
+
+\subsection{Độ đo đánh giá (Evaluation metrics)}
+\begin{table}[H]
+\centering
+\caption{Độ đo đánh giá theo từng loại bài toán}
+\label{tab:metrics}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lll}
+\toprule
+Loại bài toán & Độ đo huấn luyện/chọn modality & Độ đo tổng quát hóa \\
+\midrule
+Phân loại (Patch-MNIST, PEMS-SF, CMU-MOSI) & Cross-Entropy (CE) Loss, Utility ($I(S;Y)$) & Test Accuracy (\%) \\
+Hồi quy (Synthetic, Appliances, C\&C) & MSE Loss, Utility & Test $R^2$ \\
+\bottomrule
+\end{tabular}% <-- THÊM DẤU %
+} % <-- THÊM DẤU ĐÓNG NGOẶC NÀY
+\end{table}
+
+Công thức $R^2$:
+\begin{equation}
+R^2 = 1 - \dfrac{\sum_i (y_i - \hat{y}_i)^2}{\sum_i (y_i - \bar{y})^2}
+\end{equation}
+
+\subsection{Quy trình thực nghiệm (đảm bảo tái lập)}
+\begin{enumerate}
+  \item Với mỗi kích thước tập con modality $q = 1, 2, \dots, |V|$, chạy
+        thuật toán chọn modality để lấy $S_q$.
+  \item Huấn luyện lại mô hình dự đoán trên $S_q$ với \textbf{cùng số
+        epoch, cùng hyperparameter} cho mọi phương pháp so sánh (đảm bảo
+        công bằng).
+  \item Ghi nhận Utility, Loss (train/test), Accuracy hoặc $R^2$ tại mỗi
+        $q$.
+  \item Lặp lại với $\geq 3$ seed khác nhau, báo cáo trung bình $\pm$ độ
+        lệch chuẩn. % TODO: bắt buộc với báo cáo học thuật nghiêm túc
+\end{enumerate}
+
+% =========================================================
+\section{Kết quả so sánh với baseline}
+\label{sec:baseline}
+
+\subsection{Các phương pháp baseline}
+\begin{itemize}
+  \item \textbf{Random Selection}: chọn ngẫu nhiên modality ở mỗi bước —
+        baseline tối thiểu để kiểm chứng thuật toán có ý nghĩa hơn ngẫu
+        nhiên.
+  \item \textbf{MCI Ranking (Marginal Contribution / Mutual Information
+        Ranking)}: xếp hạng modality theo $I(X_j;Y)$ riêng lẻ (không xét
+        phụ thuộc liên-modality), chọn theo thứ hạng — baseline đại diện
+        cho phương pháp \emph{greedy không xét tương tác} trong các công
+        trình liên quan (Proposition 5.4, \cite{he2024efficient}).
+  \item \textbf{Optimal} (chỉ khả thi với bộ modality nhỏ, ví dụ
+        Patch-MNIST 9 modality): duyệt toàn bộ $2^{|V|}$ tập con để lấy giá
+        trị tối ưu tuyệt đối tại mỗi $q$ — cận trên lý thuyết.
+  \item \textbf{Average}: giá trị trung bình của tất cả các tập con kích
+        thước $q$ — cận dưới tham chiếu.
+\end{itemize}
+
+\subsection{Kết quả định lượng}
+% TODO: THAY BẢNG DƯỚI BẰNG SỐ LIỆU THỰC NHÓM ĐO ĐƯỢC.
+% Ví dụ minh họa cấu trúc bảng dựa theo xu hướng công bố trong bài báo gốc
+% (không phải số liệu tuyệt đối để chép nguyên — nhóm phải tự đo).
+\begin{table}[H]
+\centering
+\caption{So sánh hiệu năng tại kích thước tập modality $q=7$ trên
+Patch-MNIST (9 modalities) — [TODO: thay bằng số liệu đo thực tế]}
+\label{tab:baseline_result}
+\begin{tabular}{lccc}
+\toprule
+Phương pháp & Utility $\uparrow$ & Test CE Loss $\downarrow$ & Test Accuracy (\%) $\uparrow$ \\
+\midrule
+Random          & 1.690257 & 0.588987 & 82.350004 \\
+MCI Ranking     & 1.753719 & 0.520983 & 84.900004 \\
+\textbf{Greedy (đề xuất)} & \textbf{1.761518} & \textbf{0.514543} & \textbf{85.250002} \\
+Optimal (cận trên) & [TODO] & [TODO] & [TODO] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% TODO: chèn biểu đồ đường (Utility / Loss / Accuracy theo modality subset
+% size) dạng \includegraphics, tương tự Hình 1 trong bài báo gốc, nhưng vẽ
+% từ số liệu THỰC nhóm chạy được — không copy hình gốc (vi phạm bản quyền).
+\begin{figure}[H]
+\centering
+% \includegraphics[width=0.9\textwidth]{figures/utility_vs_subsetsize.png}
+\caption{[TODO] Utility, Test CE Loss và Test Accuracy theo kích thước tập
+modality — so sánh Greedy, MCI Ranking, Random (và Optimal/Average nếu áp
+dụng).}
+\label{fig:baseline_curves}
+\end{figure}
+
+\subsection{Nhận xét sơ bộ}
+% TODO: viết nhận xét dựa trên số liệu THỰC, ví dụ mẫu câu tham khảo:
+"Greedy đạt Utility gần với Optimal chỉ sau [TODO]/9 modality, vượt trội
+Random ở mọi kích thước tập con, và bám sát MCI Ranking khi số modality khả
+dụng nhỏ nhưng vượt MCI khi số modality lớn — phù hợp với quan sát trong
+\cite{he2024efficient} rằng MCI không xét tương tác giữa các modality."
+
+% =========================================================
+\section{Ablation Study}
+\label{sec:ablation}
+
+% HƯỚNG DẪN: Ablation study ở đây tập trung vào việc "tháo rời" các thành
+% phần/giả định cốt lõi của phương pháp để xem đóng góp thực sự của từng
+% phần. Ba trục ablation được đề xuất, bám sát chính bài báo gốc.
+
+\subsection{Ảnh hưởng của mức độ phụ thuộc liên-modality (Inter-modality Dependency)}
+Sử dụng bộ dữ liệu Synthetic, cố định phương sai khối chéo trong $[-1,1]$
+và thay đổi phương sai ngoài đường chéo $\text{Var} \in
+\{0.001, 0.01, 0.1, 0.4, 0.7\}$ để mô phỏng các mức phụ thuộc modality tăng
+dần.
+
+\begin{table}[H]
+\centering
+\caption{Ablation: Test $R^2$ tại $q=5$ theo mức độ phụ thuộc modality
+[TODO: số liệu thực]}
+\label{tab:ablation_dependency}
+\begin{tabular}{lccccc}
+\toprule
+Phương pháp & Var=0.001 & Var=0.01 & Var=0.1 & Var=0.4 & Var=0.7 \\
+\midrule
+Random       & [TODO] & [TODO] & [TODO] & [TODO] & [TODO] \\
+MCI Ranking  & [TODO] & [TODO] & [TODO] & [TODO] & [TODO] \\
+Greedy       & [TODO] & [TODO] & [TODO] & [TODO] & [TODO] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Giả thuyết kiểm chứng}: khi phụ thuộc liên-modality thấp (Var nhỏ),
+Greedy $\approx$ MCI Ranking vì chọn theo utility riêng lẻ đã gần tối ưu.
+Khi phụ thuộc tăng (Var lớn), MCI Ranking "chững lại" (plateau) do chọn
+các modality có utility cao nhưng thông tin trùng lặp, trong khi Greedy vẫn
+tăng ổn định vì xét độ lợi biên có điều kiện $I(X_j;Y\mid S_i)$.
+
+\subsection{Ảnh hưởng của phương pháp ước lượng tiện ích (Utility Estimator)}
+% TODO: so sánh CNN-based estimator vs. một estimator đơn giản hơn (vd.
+% correlation-based / linear) để xem thuật toán chọn có nhạy với chất
+% lượng ước lượng utility hay không.
+
+\subsection{Ảnh hưởng của kích thước tập modality khả dụng ($|V|$)}
+So sánh Patch-MNIST biến thể 9 modality và 49 modality: đánh giá độ lệch
+giữa Greedy và Optimal/MCI Ranking khi không gian tìm kiếm mở rộng.
+
+\begin{table}[H]
+\centering
+\caption{Ablation: chênh lệch Utility giữa Greedy và Optimal theo $|V|$
+[TODO]}
+\label{tab:ablation_size}
+\begin{tabular}{lcc}
+\toprule
+& $|V|=9$ & $|V|=49$ \\
+\midrule
+Utility Greedy tại $q=7$ & [TODO] & [TODO] \\
+\% Utility tối đa đạt được & [TODO]\% & [TODO]\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =========================================================
+\section{Phân tích và thảo luận kết quả}
+\label{sec:discussion}
+
+\subsection{Tổng hợp phát hiện chính}
+% TODO: viết 4-6 gạch đầu dòng dựa trên số liệu THỰC, có thể tham khảo cấu
+% trúc lập luận dưới đây (đã diễn giải lại, không sao chép nguyên văn từ
+% bài báo gốc):
+\begin{itemize}
+  \item Đường cong Utility có xu hướng đơn điệu không giảm và độ lợi biên
+        giảm dần (diminishing return) — phù hợp với tính chất submodular
+        lý thuyết của bài toán.
+  \item Greedy vượt Random ở mọi kích thước tập con, và bám sát/hoặc vượt
+        Optimal khi tập con đủ lớn — minh chứng cận xấp xỉ $(1-1/e)$ trong
+        thực nghiệm còn tốt hơn cận lý thuyết.
+  \item Khi số lượng modality khả dụng tăng, khoảng cách hiệu năng giữa
+        Greedy và MCI Ranking càng rõ, vì MCI không xét tương tác giữa các
+        modality.
+  \item Trên PEMS-SF (mẫu nhỏ), có hiện tượng \emph{overfitting của greedy
+        feature selection}: accuracy trên test giảm nhẹ khi thêm quá nhiều
+        modality — cần cân nhắc early-stopping theo kích thước tập con.
+\end{itemize}
+
+\subsection{Lý giải nguyên nhân hoạt động tốt/kém}
+% TODO: viết đoạn văn phân tích nguyên nhân cụ thể, ví dụ:
+Trên các bộ dữ liệu có modality độc lập gần đúng về mặt thống kê (Patch-
+MNIST, minh chứng qua Bảng~\ref{tab:datasets} — MI biên $\gg$ MI điều
+kiện), MCI Ranking hoạt động gần bằng Greedy do lựa chọn theo utility riêng
+lẻ gần tối ưu. Ngược lại, trên dữ liệu có tương quan cao giữa các modality
+(mô phỏng ở Mục~\ref{sec:ablation}), Greedy thể hiện ưu thế rõ rệt nhờ cơ
+chế chọn modality \emph{bổ sung thông tin} (complementary) thay vì thông
+tin trùng lặp.
+
+\subsection{Hạn chế của thực nghiệm}
+\begin{itemize}
+  \item Chi phí huấn luyện lại mô hình ở mỗi bước chọn modality khiến
+        thuật toán khó mở rộng cho $|V|$ rất lớn (ví dụ PEMS-SF gốc có 963
+        cảm biến, nhóm chỉ thử nghiệm trên tập con).
+  \item Kết quả phụ thuộc vào chất lượng ước lượng mutual information/loss
+        hội tụ — sai số ước lượng có thể ảnh hưởng thứ hạng modality.
+  \item [TODO: nhóm bổ sung hạn chế cụ thể phát sinh khi tái lập, ví dụ
+        giới hạn tài nguyên tính toán, số seed thực nghiệm còn ít, v.v.]
+\end{itemize}
+
+\subsection{Kết luận chương}
+% TODO: 1 đoạn tóm tắt ngắn gọn, khẳng định lại phương pháp đề xuất
+% (Greedy submodular selection) vượt trội baseline trong hầu hết trường
+% hợp thực nghiệm, đặc biệt khi tồn tại phụ thuộc liên-modality, và nêu
+% hướng mở rộng có thể đề cập trong Chương 5 (Kết luận và hướng phát
+% triển) của báo cáo.
+
+% =========================================================
+% TÀI LIỆU THAM KHẢO (bổ sung vào phần References chung của báo cáo)
+% =========================================================
+% @article{he2024efficient,
+%   title={Efficient Modality Selection in Multimodal Learning},
+%   author={He, Yifei and Cheng, Runxiang and Balasubramaniam, Gargi and
+%           Tsai, Yao-Hung Hubert and Zhao, Han},
+%   journal={Journal of Machine Learning Research},
+%   year={2024}
+% }
+% @article{lecun1998mnist,
+%   title={Gradient-based learning applied to document recognition},
+%   author={LeCun, Yann and others},
+%   journal={Proceedings of the IEEE},
+%   year={1998}
+% }
+
+\bibliographystyle{IEEEtran} % Hoặc plain, apa tùy quy định
+\bibliography{references}   % Tên file references.bib (không cần gõ đuôi .bib)
+
+\end{document}
